@@ -1,5 +1,8 @@
 """Batch simulation serving oracles."""
 
+from dataclasses import replace
+
+import numpy.testing as npt
 import pytest
 
 from touchline.serving.batch_sim import (
@@ -42,3 +45,39 @@ def test_strongest_team_leads_title_odds():
     res = svc.run(_scenario("sc", n_sims=3000), seed=2)
     probs = {t: res.top_n_prob(t, 1) for t in ["A", "B", "C", "D"]}
     assert max(probs, key=probs.get) == "A"
+
+
+@pytest.mark.parametrize("change", ["seed", "draws", "goals", "order", "teams"])
+def test_reused_label_only_hits_for_identical_simulations(change):
+    svc = BatchSimulationService()
+    scenario = _scenario("same-label", n_sims=50)
+    original = svc.run(scenario, seed=12)
+    seed = 12
+    if change == "seed":
+        seed = 22
+    elif change == "draws":
+        scenario = replace(scenario, n_sims=100)
+    elif change == "goals":
+        scenario.expected_goals[("A", "B")] = (0.0, 15.0)
+    elif change == "order":
+        scenario = replace(scenario, expected_goals=dict(reversed(scenario.expected_goals.items())))
+    else:
+        scenario = replace(scenario, teams=(*scenario.teams, "E"))
+
+    result = svc.run(scenario, seed=seed)
+    fresh = BatchSimulationService().run(scenario, seed=seed)
+    assert result is not original
+    assert result.n_sims == fresh.n_sims
+    assert result.teams == fresh.teams
+    for team in fresh.teams:
+        npt.assert_array_equal(result.position_counts[team], fresh.position_counts[team])
+    assert svc.run(scenario, seed=seed) is result
+
+
+def test_repeated_scenario_in_batch_uses_each_slots_seed():
+    scenario = _scenario("duplicate", n_sims=50)
+    svc = BatchSimulationService()
+    first, second = svc.run_batch([scenario, scenario], seed=10)
+    assert first is not second
+    assert svc.run(scenario, seed=10) is first
+    assert svc.run(scenario, seed=11) is second
