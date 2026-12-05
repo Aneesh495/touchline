@@ -2,7 +2,7 @@
 
 The serving path for simulations runs a batch of scenarios (each a set of team
 strengths and a rules configuration) through the Monte Carlo simulator, caching
-results by a scenario key so a repeated scenario is not recomputed. Resources are
+results by a scenario label and the complete simulation inputs so a repeated scenario is not recomputed. Resources are
 bounded: a maximum number of draws per request and a maximum number of scenarios
 per batch, rejected rather than silently capped.
 """
@@ -24,7 +24,7 @@ class SimBoundsExceeded(ValueError):
 
 @dataclass(frozen=True)
 class SimScenario:
-    key: str  # stable identity for caching
+    key: str  # caller-provided scenario label
     teams: tuple[str, ...]
     expected_goals: dict[tuple[str, str], tuple[float, float]]  # (lam, mu) per fixture
     n_sims: int
@@ -36,30 +36,40 @@ class BatchSimBounds:
     max_scenarios: int = 32
 
 
+_SimulationKey = tuple[
+    str, tuple[str, ...], int, int, tuple[tuple[tuple[str, str], tuple[float, float]], ...]
+]
+
+
 class BatchSimulationService:
     def __init__(self, bounds: BatchSimBounds | None = None, cache_capacity: int = 64):
         self.bounds = bounds or BatchSimBounds()
-        self.cache: LRUCache = LRUCache(cache_capacity)
+        self.cache: LRUCache[_SimulationKey, SimulationResult] = LRUCache(cache_capacity)
 
     def run(self, scenario: SimScenario, seed: int = 0) -> SimulationResult:
         if scenario.n_sims > self.bounds.max_sims:
             raise SimBoundsExceeded(
                 f"{scenario.n_sims} draws exceeds max {self.bounds.max_sims}"
             )
-        cached = self.cache.get(scenario.key)
+        # Fixture order matters: it determines which fixture consumes each RNG draw.
+        expected_goals = dict(scenario.expected_goals)
+        cache_key = (
+            scenario.key, scenario.teams, scenario.n_sims, seed, tuple(expected_goals.items())
+        )
+        cached = self.cache.get(cache_key)
         if cached is not None:
             return cached
         teams = list(scenario.teams)
-        remaining = list(scenario.expected_goals.keys())
+        remaining = list(expected_goals)
 
         def sampler(h, a, rng):
-            lam, mu = scenario.expected_goals[(h, a)]
+            lam, mu = expected_goals[(h, a)]
             return int(rng.poisson(lam)), int(rng.poisson(mu))
 
         result = SeasonSimulator(teams, LeagueRules(), [], remaining).simulate(
             sampler, n_sims=scenario.n_sims, seed=seed
         )
-        self.cache.put(scenario.key, result)
+        self.cache.put(cache_key, result)
         return result
 
     def run_batch(self, scenarios: list[SimScenario], seed: int = 0) -> list[SimulationResult]:
