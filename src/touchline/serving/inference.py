@@ -84,6 +84,10 @@ class BatchInferenceService:
     def predict_sequences(self, seqs: list[np.ndarray]) -> list[np.ndarray]:
         if self.seq_predict is None:
             raise RuntimeError("no sequence model configured")
+        if len(seqs) > self.bounds.max_batch:
+            raise BoundsExceeded(
+                f"sequence batch {len(seqs)} exceeds max_batch {self.bounds.max_batch}"
+            )
         for s in seqs:
             if len(s) > self.bounds.max_seq_len:
                 raise BoundsExceeded(
