@@ -85,7 +85,7 @@ acceptance:
 	$(PY) -m touchline.cli acceptance --run-id $(RUN_ID) --profile $(PROFILE)
 
 verify:
-	$(PY) -m touchline.cli verify --evidence $(EVIDENCE)
+	$(PY) -m touchline.cli verify --evidence "$(EVIDENCE)"
 
 release:
 	$(PY) -m touchline.cli release
