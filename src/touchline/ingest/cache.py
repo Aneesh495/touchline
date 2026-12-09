@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -79,8 +80,20 @@ class ContentCache:
         sha = sha256_bytes(data)
         blob = self._blob_path(sha)
         blob.parent.mkdir(parents=True, exist_ok=True)
-        if not blob.exists():
-            blob.write_bytes(data)
+        try:
+            intact = sha256_bytes(blob.read_bytes()) == sha
+        except FileNotFoundError:
+            intact = False
+        if not intact:
+            temp = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=blob.parent, delete=False) as staged:
+                    temp = Path(staged.name)
+                    staged.write(data)
+                temp.replace(blob)
+            finally:
+                if temp is not None:
+                    temp.unlink(missing_ok=True)
         entry = CacheEntry(
             key=key,
             sha256=sha,

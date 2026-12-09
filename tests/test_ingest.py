@@ -57,3 +57,18 @@ def test_identity_proposal_confidence():
     assert ev.method == "exact" and ev.confidence == 1.0
     ev2 = r.propose(a, "Man City", b, "Manchester City FC")
     assert ev2.confidence < 1.0
+
+
+
+def test_put_restores_existing_corrupt_blob(tmp_path):
+    cache = ContentCache(tmp_path)
+    original = cache.put("first", b"payload", revision="v1", attribution="test")
+    blob = cache.root / "blobs" / original.sha256[:2] / original.sha256
+    blob.write_bytes(b"damaged")
+
+    repaired = cache.put("second", b"payload", revision="v2", attribution="test")
+
+    assert repaired.sha256 == original.sha256
+    reopened = ContentCache(tmp_path)
+    assert reopened.get("first") == b"payload"
+    assert reopened.get("second") == b"payload"
