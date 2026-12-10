@@ -8,7 +8,7 @@ PIP := uv pip
 VENV := .venv
 
 .PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release \
-        ingest coverage features train evaluate simulate thesis lint typecheck clean
+        ingest coverage features train evaluate simulate thesis store lint typecheck clean
 
 bootstrap:
 	uv venv --python 3.12 $(VENV)
