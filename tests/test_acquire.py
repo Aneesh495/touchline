@@ -71,3 +71,25 @@ def test_source_refs_build_expected_paths():
     ref = statsbomb_events_ref(3773386)
     assert ref.key == "statsbomb/events/3773386.json"
     assert ref.url.endswith("/events/3773386.json")
+
+
+def test_restored_budget_keeps_throttle_from_first_resumed_request():
+    budget = RequestBudget(max_requests=4, min_interval_s=0.5)
+    budget.acquire(sleeper=lambda _: None, clock=lambda: 10.0)
+    restored = RequestBudget.restore(budget.snapshot())
+    assert restored.used == 1
+
+    now = 0.0
+    calls = []
+
+    def sleep(seconds):
+        nonlocal now
+        calls.append(seconds)
+        now += seconds
+
+    restored.acquire(sleeper=sleep, clock=lambda: now)
+    assert calls == []
+    now = 0.125
+    restored.acquire(sleeper=sleep, clock=lambda: now)
+    assert calls == [0.375]
+    assert restored.used == 3
