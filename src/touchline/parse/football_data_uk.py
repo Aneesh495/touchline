@@ -63,7 +63,7 @@ class FootballDataMatch:
 
 
 def _int(row: dict, key: str) -> int | None:
-    v = row.get(key, "").strip()
+    v = (row.get(key) or "").strip()
     if v == "":
         return None
     try:
