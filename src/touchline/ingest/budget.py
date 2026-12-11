@@ -30,7 +30,7 @@ class RequestBudget:
     max_requests: int
     min_interval_s: float = 0.0
     _used: int = field(default=0, init=False)
-    _last_ts: float = field(default=0.0, init=False)
+    _last_ts: float | None = field(default=None, init=False)
 
     @property
     def used(self) -> int:
@@ -51,7 +51,7 @@ class RequestBudget:
                 f"request budget of {self.max_requests} exhausted"
             )
         now = clock()
-        if self._last_ts and self.min_interval_s > 0:
+        if self._last_ts is not None and self.min_interval_s > 0:
             wait = self.min_interval_s - (now - self._last_ts)
             if wait > 0:
                 sleeper(wait)
@@ -61,10 +61,17 @@ class RequestBudget:
 
     def snapshot(self) -> dict:
         """Serialisable state for resuming a run."""
-        return {"max_requests": self.max_requests, "used": self._used}
+        return {
+            "max_requests": self.max_requests,
+            "min_interval_s": self.min_interval_s,
+            "used": self._used,
+        }
 
     @classmethod
     def restore(cls, state: dict) -> RequestBudget:
-        b = cls(max_requests=int(state["max_requests"]))
+        b = cls(
+            max_requests=int(state["max_requests"]),
+            min_interval_s=float(state.get("min_interval_s", 0.0)),
+        )
         b._used = int(state.get("used", 0))
         return b
