@@ -42,3 +42,18 @@ def test_unique_key_is_stable_and_distinct():
     keys = {m.unique_key() for m in matches}
     assert len(keys) == 2
     assert "EPL|2022-2023|2022-08-12|Crystal Palace|Arsenal" in keys
+
+
+def test_short_rows_do_not_abort_ingestion():
+    source = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HS\n"
+        "E0,12/08/2022,Crystal Palace,Arsenal,0,2\n"
+        "E0,13/08/2022,Fulham,Liverpool,2\n"
+        "E0,14/08/2022,Chelsea,Tottenham,2,2,D,16\n"
+    )
+    matches, malformed = parse_football_data_uk_csv(source)
+    assert malformed == 1
+    assert [(m.home_team, m.result, m.home_shots) for m in matches] == [
+        ("Crystal Palace", "A", None),
+        ("Chelsea", "D", 16),
+    ]
