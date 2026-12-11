@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -17,6 +18,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -40,6 +43,28 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: ${{ env.PAGES_ARTIFACT }}
+      - name: Wait for this attempt's Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for ((attempt=1; attempt<=12; attempt++)); do
+            if artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --paginate); then
+              count=$(jq -s --arg name "$PAGES_ARTIFACT" \
+                '[.[].artifacts[] | select(.name == $name and .expired == false)] | length' <<<"$artifacts")
+              case "$count" in
+                1) exit 0 ;;
+                0) ;;
+                *) echo "Multiple active artifacts named $PAGES_ARTIFACT" >&2; exit 1 ;;
+              esac
+            fi
+            if ((attempt < 12)); then sleep 5; fi
+          done
+          echo "Timed out waiting for $PAGES_ARTIFACT in run $GITHUB_RUN_ID" >&2
+          exit 1
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
