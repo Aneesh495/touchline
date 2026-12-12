@@ -107,3 +107,17 @@ def test_coverage_profile_check_reports_shortfall():
     assert ok is False
     assert any("matches" in r for r in reasons)
     assert any("UCL" in r for r in reasons)
+
+
+def test_empty_cell_does_not_satisfy_required_competition():
+    matrix = CoverageMatrix()
+    matrix.add_match("EPL", "2024-2025", "match-1", has_events=True)
+    matrix.cell("UCL", "2024-2025")
+    kwargs = dict(min_matches=1, min_event_matches=1, required_competitions={"EPL", "UCL"})
+
+    ok, reasons = matrix.meets_profile(**kwargs)
+    assert not ok, "An empty UCL cell must not satisfy data coverage"
+    assert reasons == ["missing competitions: ['UCL']"]
+
+    matrix.add_match("UCL", "2024-2025", "match-2")
+    assert matrix.meets_profile(**kwargs) == (True, [])
