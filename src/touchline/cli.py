@@ -271,6 +271,13 @@ def _thesis() -> int:
     return 0
 
 
+def _positive_int(value: str) -> int:
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {n}")
+    return n
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="touchline", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -282,7 +289,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp = sub.add_parser(name)
         sp.add_argument("--sample", action="store_true")
         sp.add_argument("--network", action="store_true")
-        sp.add_argument("--n-sims", type=int, default=2000)
+        sp.add_argument("--n-sims", type=_positive_int, default=2000)
         sp.add_argument("--run-id", default=None)
         sp.add_argument("--profile", default="cpu")
         sp.add_argument("--evidence", default=None)
