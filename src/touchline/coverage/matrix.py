@@ -120,7 +120,8 @@ class CoverageMatrix:
             reasons.append(
                 f"event matches {self.total_event_matches()} < required {min_event_matches}"
             )
-        missing = required_competitions - self.competitions()
+        observed_competitions = {c.competition for c in self.cells.values() if c.n_matches}
+        missing = required_competitions - observed_competitions
         if missing:
             reasons.append(f"missing competitions: {sorted(missing)}")
         return (len(reasons) == 0, reasons)
