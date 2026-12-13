@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+import numpy as np
 import numpy.testing as npt
 import pytest
 
@@ -10,6 +11,8 @@ from touchline.serving.batch_sim import (
     BatchSimulationService,
     SimBoundsExceeded,
 )
+from touchline.simulate.monte_carlo import SeasonSimulator
+from touchline.simulate.rules import LeagueRules
 
 
 def _scenario(key, n_sims=500):
@@ -81,3 +84,23 @@ def test_repeated_scenario_in_batch_uses_each_slots_seed():
     assert first is not second
     assert svc.run(scenario, seed=10) is first
     assert svc.run(scenario, seed=11) is second
+
+
+@pytest.mark.parametrize("draws", [0, -1, True, np.bool_(True), 1.5])
+def test_library_and_cached_service_reject_invalid_draw_counts(draws):
+    sim = SeasonSimulator(["A", "B"], LeagueRules())
+    with pytest.raises(ValueError, match="n_sims must be a positive integer"):
+        sim.simulate(lambda *_: (1, 0), n_sims=draws)
+
+    svc = BatchSimulationService()
+    scenario = _scenario("same-label", n_sims=1)
+    good = svc.run(scenario)
+    with pytest.raises(ValueError, match="n_sims must be a positive integer"):
+        svc.run(replace(scenario, n_sims=draws))
+    assert svc.run(scenario) is good
+
+
+def test_draw_count_accepts_numpy_integer():
+    sim = SeasonSimulator(["A", "B"], LeagueRules())
+    result = sim.simulate(lambda *_: (1, 0), n_sims=np.int64(1))
+    assert result.n_sims == 1
