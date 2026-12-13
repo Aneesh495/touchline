@@ -14,7 +14,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from touchline.serving.cache import LRUCache
-from touchline.simulate.monte_carlo import SeasonSimulator, SimulationResult
+from touchline.simulate.monte_carlo import (
+    SeasonSimulator,
+    SimulationResult,
+    positive_simulation_count,
+)
 from touchline.simulate.rules import LeagueRules
 
 
@@ -47,14 +51,15 @@ class BatchSimulationService:
         self.cache: LRUCache[_SimulationKey, SimulationResult] = LRUCache(cache_capacity)
 
     def run(self, scenario: SimScenario, seed: int = 0) -> SimulationResult:
-        if scenario.n_sims > self.bounds.max_sims:
+        n_sims = positive_simulation_count(scenario.n_sims)
+        if n_sims > self.bounds.max_sims:
             raise SimBoundsExceeded(
-                f"{scenario.n_sims} draws exceeds max {self.bounds.max_sims}"
+                f"{n_sims} draws exceeds max {self.bounds.max_sims}"
             )
         # Fixture order matters: it determines which fixture consumes each RNG draw.
         expected_goals = dict(scenario.expected_goals)
         cache_key = (
-            scenario.key, scenario.teams, scenario.n_sims, seed, tuple(expected_goals.items())
+            scenario.key, scenario.teams, n_sims, seed, tuple(expected_goals.items())
         )
         cached = self.cache.get(cache_key)
         if cached is not None:
@@ -67,7 +72,7 @@ class BatchSimulationService:
             return int(rng.poisson(lam)), int(rng.poisson(mu))
 
         result = SeasonSimulator(teams, LeagueRules(), [], remaining).simulate(
-            sampler, n_sims=scenario.n_sims, seed=seed
+            sampler, n_sims=n_sims, seed=seed
         )
         self.cache.put(cache_key, result)
         return result
