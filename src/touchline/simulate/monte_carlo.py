@@ -19,6 +19,7 @@ Two properties matter for honesty:
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -50,6 +51,20 @@ class SimulationResult:
         return float((positions * counts).sum() / self.n_sims)
 
 
+def positive_simulation_count(value: int) -> int:
+    """Normalize an integer draw count; zero draws cannot estimate probabilities."""
+    message = "n_sims must be a positive integer"
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(message)
+    try:
+        count = operator.index(value)
+    except TypeError as exc:
+        raise ValueError(message) from exc
+    if count < 1:
+        raise ValueError(message)
+    return count
+
+
 ScoreSampler = Callable[[str, str, np.random.Generator], tuple[int, int]]
 
 
@@ -67,6 +82,7 @@ class SeasonSimulator:
         seed: int = 0,
         strength_resampler: Callable[[np.random.Generator], None] | None = None,
     ) -> SimulationResult:
+        n_sims = positive_simulation_count(n_sims)
         rng = np.random.default_rng(seed)
         n = len(self.teams)
         counts = {t: np.zeros(n, dtype=np.int64) for t in self.teams}
