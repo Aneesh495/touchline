@@ -57,3 +57,18 @@ def test_short_rows_do_not_abort_ingestion():
         ("Crystal Palace", "A", None),
         ("Chelsea", "D", 16),
     ]
+
+
+def test_fractional_and_nonfinite_counts_are_not_match_results():
+    source = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,HS,AS\n"
+        "E0,12/08/2022,Palace,Arsenal,1.5,2,10,12\n"
+        "E0,13/08/2022,Fulham,Liverpool,inf,1,8,9\n"
+        "E0,14/08/2022,Chelsea,Tottenham,-1,2,2,3\n"
+        "E0,15/08/2022,Everton,Leeds,2.0,2,3.1,Infinity\n"
+    )
+    matches, malformed = parse_football_data_uk_csv(source)
+    assert malformed == 3
+    assert [(m.home_team, m.fthg, m.home_shots, m.away_shots) for m in matches] == [
+        ("Everton", 2, None, None),
+    ]
