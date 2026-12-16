@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -62,12 +63,18 @@ class FootballDataMatch:
         return f"{self.competition_code}|{self.season}|{d}|{self.home_team}|{self.away_team}"
 
 
+# Sporting fields are non-negative counts. Spreadsheets may write an integer
+# with a zero-only fractional suffix, but real fractions are not counts.
+_COUNT = re.compile(r"([0-9]+)(?:\.0+)?")
+
+
 def _int(row: dict, key: str) -> int | None:
     v = (row.get(key) or "").strip()
-    if v == "":
+    match = _COUNT.fullmatch(v)
+    if match is None:
         return None
     try:
-        return int(float(v))
+        return int(match[1])
     except ValueError:
         return None
 
