@@ -120,7 +120,7 @@ def parse_football_data_uk_csv(
         if comp is None or fthg is None or ftag is None:
             malformed += 1
             continue
-        d = _parse_date(row.get("Date", ""))
+        d = _parse_date(row.get("Date") or "")
         result = (row.get("FTR") or row.get("Res") or "").strip().upper()
         if result not in ("H", "D", "A"):
             result = "H" if fthg > ftag else "A" if ftag > fthg else "D"
