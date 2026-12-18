@@ -72,3 +72,19 @@ def test_fractional_and_nonfinite_counts_are_not_match_results():
     assert [(m.home_team, m.fthg, m.home_shots, m.away_shots) for m in matches] == [
         ("Everton", 2, None, None),
     ]
+
+
+def test_date_column_can_be_truncated_without_losing_other_results():
+    source = (
+        "Div,HomeTeam,AwayTeam,FTHG,FTAG,Date\n"
+        "E0,Palace,Arsenal,0,2\n"
+        "E0,Chelsea,Tottenham,2,2,14/08/2022\n"
+    )
+    matches, malformed = parse_football_data_uk_csv(source, season_hint="2022-2023")
+    assert malformed == 0
+    assert [(m.home_team, m.season, m.result) for m in matches] == [
+        ("Palace", "2022-2023", "A"),
+        ("Chelsea", "2022-2023", "D"),
+    ]
+    assert matches[0].match_date is None
+    assert matches[1].match_date.isoformat() == "2022-08-14"
