@@ -88,3 +88,10 @@ def test_date_column_can_be_truncated_without_losing_other_results():
     ]
     assert matches[0].match_date is None
     assert matches[1].match_date.isoformat() == "2022-08-14"
+
+
+def test_utf8_bom_does_not_hide_the_division_header():
+    expected = parse_football_data_uk_csv(CSV)
+    export = "\ufeff" + CSV
+    assert parse_football_data_uk_csv(export.encode("utf-8")) == expected
+    assert parse_football_data_uk_csv(export) == expected
