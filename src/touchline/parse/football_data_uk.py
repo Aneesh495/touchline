@@ -109,7 +109,8 @@ def parse_football_data_uk_csv(
     not fabricated.
     """
     text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
-    reader = csv.DictReader(io.StringIO(text))
+    # Spreadsheet exports can prepend a UTF-8 BOM to the first header.
+    reader = csv.DictReader(io.StringIO(text.removeprefix("\ufeff")))
     out: list[FootballDataMatch] = []
     malformed = 0
     for row in reader:
