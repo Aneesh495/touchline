@@ -297,7 +297,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     cmd = args.command
     if cmd == "doctor":
         return _doctor()
@@ -332,6 +333,8 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "store":
         return _store_query()
     if cmd == "acceptance":
+        if args.profile != "cpu":
+            parser.error("only the cpu sample profile is supported")
         from touchline.acceptance.run import run_acceptance
 
         return run_acceptance(args.run_id, args.profile)
