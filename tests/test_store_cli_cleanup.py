@@ -1,10 +1,10 @@
 """Exercise the store command without a real Parquet dependency."""
-from contextlib import redirect_stdout
 import io
-from pathlib import Path
 import sys
 import types
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from touchline.cli import main

@@ -10,9 +10,9 @@ a laptop while still exercising the real code path.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
 import json
 import sys
+from contextlib import closing
 
 
 def _doctor() -> int:
