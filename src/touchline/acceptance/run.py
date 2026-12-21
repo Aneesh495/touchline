@@ -3,8 +3,7 @@
 This produces the files the independent verifier consumes. It is honest about
 scale: the bundle is labelled with its profile (``cpu`` sample scale by default),
 and the records are the genuine outputs of the real models on the sample data.
-The full-scale profile would run the same code over acquired real data and a
-larger simulation budget; the structure of the bundle is identical.
+A real-data campaign is not implemented by this entry point.
 """
 
 from __future__ import annotations
@@ -12,6 +11,7 @@ from __future__ import annotations
 import json
 import platform
 import subprocess
+import sys
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -27,6 +27,9 @@ from touchline.simulate.rules import LeagueRules
 
 
 def run_acceptance(run_id: str | None, profile: str = "cpu", root: str = "evidence") -> int:
+    if profile != "cpu":
+        print("acceptance: only the cpu sample profile is supported", file=sys.stderr)
+        return 2
     run_id = run_id or f"run-{int(time.time())}"
     out = Path(root) / run_id
     if out.exists():
@@ -82,7 +85,7 @@ def run_acceptance(run_id: str | None, profile: str = "cpu", root: str = "eviden
             "source_commit": source_commit,
             "data": "synthetic sample (generate_sample_shots seed=11, "
             "generate_sample_league seed=7)",
-            "note": "sample-scale; full profile uses acquired real data",
+            "note": "Diagnostic sample only; no acquired real data was used.",
         },
     )
     _write(
@@ -124,8 +127,7 @@ def run_acceptance(run_id: str | None, profile: str = "cpu", root: str = "eviden
             "DATASETS.json",
             "COMMANDS.jsonl",
         ],
-        "note": "sample-scale evidence; full profile runs the same code over "
-        "acquired real data and a larger simulation budget",
+        "note": "Diagnostic sample only; no acquired real data was used.",
     }
     _write(out / "MANIFEST.json", manifest)
     _write(
@@ -134,7 +136,7 @@ def run_acceptance(run_id: str | None, profile: str = "cpu", root: str = "eviden
             "run_id": run_id,
             "profile": profile,
             "status": "completed",
-            "scale": "diagnostic" if profile != "full" else "full",
+            "scale": "diagnostic",
             "xg_log_loss": claimed_ll,
         },
     )
