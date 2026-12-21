@@ -10,6 +10,7 @@ a laptop while still exercising the real code path.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import json
 import sys
 
@@ -247,13 +248,12 @@ def _store_query() -> int:
         return 0
     from touchline.store.duck import DuckQuery
 
-    dq = DuckQuery(store_root)
-    print(f"store: {dq.total_shots()} shots across partitions")
-    print("goal rate by 5m distance band:")
-    for band, rate, n in dq.goal_rate_by_distance_band(band_m=5.0):
-        if n >= 10:
-            print(f"  {band * 5:>3}-{band * 5 + 5:>3}m: rate={rate:.3f} n={n}")
-    dq.close()
+    with closing(DuckQuery(store_root)) as dq:
+        print(f"store: {dq.total_shots()} shots across partitions")
+        print("goal rate by 5m distance band:")
+        for band, rate, n in dq.goal_rate_by_distance_band(band_m=5.0):
+            if n >= 10:
+                print(f"  {band * 5:>3}-{band * 5 + 5:>3}m: rate={rate:.3f} n={n}")
     return 0
 
 
