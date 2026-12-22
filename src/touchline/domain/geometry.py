@@ -45,8 +45,9 @@ class Pitch:
     y_down: bool = True
 
     def __post_init__(self) -> None:
-        if self.length <= 0 or self.width <= 0:
-            raise ValueError("pitch extents must be positive")
+        if not (math.isfinite(self.length) and math.isfinite(self.width)
+                and self.length > 0 and self.width > 0):
+            raise ValueError("pitch extents must be finite and positive")
 
     def to_canonical(self, x: float, y: float, attacking: AttackDirection) -> Point:
         """Map a provider point into the canonical attacking frame.
@@ -55,6 +56,8 @@ class Pitch:
         growing to that team's right. The mapping is a reflection, hence its own
         inverse up to the direction argument.
         """
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise ValueError("provider point coordinates must be finite")
         nx = x / self.length
         ny = y / self.width
         if attacking is AttackDirection.RIGHT_TO_LEFT:
