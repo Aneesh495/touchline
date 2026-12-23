@@ -45,6 +45,8 @@ def load_dictionary(path: Path | None = None) -> dict[str, Measure]:
             exclusions=list(m.get("exclusions", [])),
             notes=m.get("notes", ""),
         )
+        if measure.name in out:
+            raise ValueError(f"Duplicate measure name: {measure.name}")
         out[measure.name] = measure
     return out
 
@@ -52,7 +54,10 @@ def load_dictionary(path: Path | None = None) -> dict[str, Measure]:
 def validate_dictionary(path: Path | None = None) -> list[str]:
     """Return a list of problems; empty when the dictionary is well formed."""
     problems: list[str] = []
-    measures = load_dictionary(path)
+    try:
+        measures = load_dictionary(path)
+    except ValueError as error:
+        return [str(error)]
     for name, m in measures.items():
         if not m.grain:
             problems.append(f"{name}: missing grain")

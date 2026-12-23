@@ -1,5 +1,9 @@
 """Statistical dictionary loads, validates, and stays consistent with prose."""
 
+import json
+import tempfile
+from pathlib import Path
+
 from touchline.dictionary import load_dictionary, validate_dictionary
 
 
@@ -23,3 +27,17 @@ def test_ratio_measures_have_denominators():
 def test_xg_excludes_shootouts():
     d = load_dictionary()
     assert "shootout kicks" in d["xg"].exclusions
+
+def test_duplicate_measure_names_cannot_silently_replace_definitions():
+    record = {"name": "example", "grain": "event", "unit": "count", "numerator": "events"}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "dictionary.json"
+        path.write_text(json.dumps({"measures": [record, {**record, "grain": "match"}]}))
+        try:
+            load_dictionary(path)
+        except ValueError as exc:
+            assert "duplicate" in str(exc).lower()
+            assert "example" in str(exc)
+        else:
+            raise AssertionError("duplicate names silently accepted")
+        assert any("duplicate" in problem.lower() for problem in validate_dictionary(path))
