@@ -66,8 +66,8 @@ class Period:
     number: int  # provider period number, kept as given
 
     def __post_init__(self) -> None:
-        if self.number < 1:
-            raise ValueError(f"period number must be >= 1, got {self.number}")
+        if type(self.number) is not int or self.number < 1:
+            raise ValueError(f"period number must be an integer >= 1, got {self.number}")
 
 
 @total_ordering
@@ -92,10 +92,10 @@ class MatchClock:
     added: int = 0
 
     def __post_init__(self) -> None:
-        if self.second < 0:
-            raise ValueError("second must be non-negative")
-        if self.added < 0:
-            raise ValueError("added must be non-negative")
+        if type(self.second) is not int or self.second < 0:
+            raise ValueError("second must be a non-negative integer")
+        if type(self.added) is not int or self.added < 0:
+            raise ValueError("added must be a non-negative integer")
         if self.period.is_shootout and (self.added != 0):
             raise ValueError("shootout kicks have no added time")
 
