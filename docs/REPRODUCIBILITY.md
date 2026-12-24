@@ -49,6 +49,24 @@ python scripts/pull_statsbomb.py 11 90 LALIGA 2020-2021 30
 python scripts/fit_real_xg.py
 ```
 
+The manual xG check holds out complete match IDs in first-seen cache order,
+rather than splitting individual shots (this is not necessarily chronological).
+It reports both an iid-shot bootstrap and a whole-match cluster bootstrap of
+the frozen held-out mean per-shot log loss. Each cluster draw includes every
+shot from each sampled match, preserving unequal shot counts and sampling
+with replacement; neither interval includes training or competition-level
+uncertainty. Use at least two held-out matches, and treat five cached matches
+as a smoke study rather than a precise research estimate.
+
+For an independent controlled example, 36 synthetic matches × 24 shots
+with match-level conversion probabilities 0.05 or 0.45 and fixed prediction
+0.25 yielded a two-sided 95% bootstrap interval of [0.518, 0.579] using iid
+shots and [0.464, 0.626] using whole matches (seed 20261224, 2,000 draws).
+The latter is 2.65× as wide in this correlated fixture. Equal or wider intervals
+are not guaranteed for real data; the unit of resampling is the substantive
+assumption. These numbers are not measured football outcomes.
+
+
 The first command fetches real StatsBomb open data (budgeted, cached, resumable);
 the second fits xG on the real parsed shots. Counts (119,145 events from 30 matches)
 are stable because the source is fixed.

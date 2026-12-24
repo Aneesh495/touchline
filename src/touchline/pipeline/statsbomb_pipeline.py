@@ -27,6 +27,7 @@ class PipelineResult:
     n_shots: int
     features: np.ndarray
     labels: np.ndarray
+    match_ids: np.ndarray
 
 
 def build_from_cache(
@@ -55,6 +56,7 @@ def build_from_cache(
     coverage = CoverageMatrix()
     feats: list[list[float]] = []
     labels: list[int] = []
+    match_ids: list[str] = []
     n_shots = 0
 
     for m in matches:
@@ -74,6 +76,7 @@ def build_from_cache(
                 row = shot_features(s)
                 feats.append(row.dense_vector())
                 labels.append(row.is_goal)
+                match_ids.append(match_id)
                 n_shots += 1
                 if row.has_spatial:
                     has_tracking = True
@@ -87,4 +90,4 @@ def build_from_cache(
 
     x = np.array(feats, dtype=float) if feats else np.empty((0, 7))
     y = np.array(labels, dtype=float) if labels else np.empty((0,))
-    return PipelineResult(coverage, n_shots, x, y)
+    return PipelineResult(coverage, n_shots, x, y, np.asarray(match_ids, dtype=str))
