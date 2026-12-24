@@ -107,7 +107,9 @@ def _feature_redundancy(xs: np.ndarray) -> dict:
                 sign = -1
             else:
                 continue
-            indices.append(j); signs.append(sign); used.add(j)
+            indices.append(j)
+            signs.append(sign)
+            used.add(j)
         if len(indices) > 1:
             groups.append({"columns":indices, "signs":signs,
                            "effective_l2_multiplier":1.0/len(indices)})
