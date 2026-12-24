@@ -31,6 +31,7 @@ class LogisticXG:
     mean_: np.ndarray | None = field(default=None, init=False)
     scale_: np.ndarray | None = field(default=None, init=False)
     loss_history: list[float] = field(default_factory=list)
+    design_redundancy_: dict | None = field(default=None, init=False)
 
     def _standardise(self, x: np.ndarray, fit: bool) -> np.ndarray:
         if fit:
@@ -47,6 +48,7 @@ class LogisticXG:
         y = np.asarray(y, dtype=float)
         xs = self._standardise(x, fit=True)
         n, d = xs.shape
+        self.design_redundancy_ = _feature_redundancy(xs)
         w = np.zeros(d)
         b = 0.0
         sw = np.ones(n) if sample_weight is None else np.asarray(sample_weight, dtype=float)
@@ -79,6 +81,37 @@ class LogisticXG:
         p = np.full(len(y), 0.5)
         grad_w = xs.T @ (p - np.asarray(y, dtype=float)) / len(y)
         return float(np.linalg.norm(grad_w))
+
+
+def _feature_redundancy(xs: np.ndarray) -> dict:
+    """Exact signed duplication in the actual standardized training design.
+
+    With k equal/signed coefficients representing the same combined effect,
+    the minimum squared L2 norm is 1/k of the single-column penalty. This
+    describes the regularizer, not predictive accuracy; no columns are removed.
+    """
+    constant = [i for i in range(xs.shape[1]) if np.all(xs[:, i] == 0)]
+    used = set(constant)
+    groups = []
+    for i in range(xs.shape[1]):
+        if i in used:
+            continue
+        indices, signs = [i], [1]
+        used.add(i)
+        for j in range(i+1, xs.shape[1]):
+            if j in used:
+                continue
+            if np.array_equal(xs[:, i], xs[:, j]):
+                sign = 1
+            elif np.array_equal(xs[:, i], -xs[:, j]):
+                sign = -1
+            else:
+                continue
+            indices.append(j); signs.append(sign); used.add(j)
+        if len(indices) > 1:
+            groups.append({"columns":indices, "signs":signs,
+                           "effective_l2_multiplier":1.0/len(indices)})
+    return {"constant_columns":constant, "duplicate_groups":groups}
 
 
 def _sigmoid(z: np.ndarray) -> np.ndarray:
