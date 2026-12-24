@@ -77,3 +77,60 @@ def out_of_support(
     below = (x < train_min).any(axis=1)
     above = (x > train_max).any(axis=1)
     return below | above
+
+
+@dataclass(frozen=True)
+class CancellationBin:
+    count: int
+    underprediction_mass: float
+    overprediction_mass: float
+
+
+@dataclass(frozen=True)
+class CancellationReport:
+    pooled_ece: float
+    stratified_ece: float
+    cancellation_gap: float
+    limited_support_fraction: float
+    bins: list[CancellationBin]
+
+
+def calibration_cancellation(
+    y: np.ndarray, p: np.ndarray, strata: list[str], bins: int = 10, min_support: int = 50
+) -> CancellationReport:
+    """Attribute hidden residual mass on a *common* probability grid.
+
+    Unlike adaptive per-stratum ECE, masses here can be added across strata:
+    twice the smaller opposing residual mass is precisely what pooled absolute
+    error hides in each bin. All rows contribute, including limited-support
+    strata; their share is disclosed. This is descriptive, not a significance test.
+    """
+    y, p, labels = np.asarray(y, dtype=float), np.asarray(p, dtype=float), np.asarray(strata)
+    if (y.ndim != 1 or y.shape != p.shape or y.shape != labels.shape or not len(y)
+            or not isinstance(bins, int) or not 1 <= bins <= 1000
+            or not isinstance(min_support, int) or min_support < 1
+            or not np.isin(y, [0, 1]).all() or not np.isfinite(p).all()
+            or not ((0 <= p) & (p <= 1)).all()
+            or labels.dtype.kind != "U" or np.any(labels == "")):
+        raise ValueError("Invalid calibration rows or grid")
+    edges = np.linspace(0.0, 1.0, bins + 1)
+    bucket = np.minimum(bins - 1, np.searchsorted(edges, p, side="right") - 1)
+    positive, negative = np.zeros(bins), np.zeros(bins)
+    limited = 0
+    for label in np.unique(labels):
+        mask = labels == label
+        if mask.sum() < min_support:
+            limited += int(mask.sum())
+        residual = np.bincount(bucket[mask], weights=y[mask] - p[mask], minlength=bins)
+        positive += np.maximum(residual, 0)
+        negative += np.maximum(-residual, 0)
+    counts = np.bincount(bucket, minlength=bins)
+    n = len(y)
+    return CancellationReport(
+        float(np.abs(positive - negative).sum() / n),
+        float((positive + negative).sum() / n),
+        float(2 * np.minimum(positive, negative).sum() / n),
+        limited / n,
+        [CancellationBin(int(c), float(a), float(b))
+         for c, a, b in zip(counts, positive, negative, strict=True)],
+    )
