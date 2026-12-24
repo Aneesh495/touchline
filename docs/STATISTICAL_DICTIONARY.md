@@ -64,3 +64,15 @@ Every per-90, per-opportunity, per-possession, opponent-adjusted, role-adjusted,
 and competition-adjusted variant is computed only where its denominator is real.
 Unresolved discrepancies between individual and team aggregates are reported, not
 forced into agreement (see `quality.reconcile`).
+
+### Brier decomposition and coarsening
+
+Binning predictions and replacing them with their bin mean changes the
+forecast itself. The usual uncertainty minus resolution plus reliability
+identity reconstructs that coarsened score; the original Brier additionally
+contains the average within-bin forecast variance minus twice the
+within-bin forecast-outcome covariance. The evaluation CLI reports both the
+coarsened Brier and signed correction. In a synthetic 0.21/0.29 control
+with actual rates 0.50/0.00, the original Brier is 0.2091, the ten-bin
+coarsened Brier is 0.1875, and the correction is +0.0216. This identity
+is empirical and makes no claim about future calibration.

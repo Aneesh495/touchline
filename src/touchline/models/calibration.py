@@ -74,6 +74,38 @@ def expected_calibration_error(y: np.ndarray, p: np.ndarray, bins: int = 10) -> 
     return float(ece)
 
 
+def brier_decomposition(y: np.ndarray, p: np.ndarray, bins: int = 10) -> dict[str, float]:
+    """Exact empirical Brier decomposition with forecast coarsening correction.
+
+    The usual reliability-resolution-uncertainty identity applies to the
+    bin-mean forecast, not necessarily the original individual predictions.
+    Retain the within-bin forecast variance and covariance with the outcome
+    so the decomposition accounts for the actual Brier score.
+    """
+    y = np.asarray(y, dtype=float)
+    p = np.asarray(p, dtype=float)
+    if (y.ndim != 1 or p.shape != y.shape or not y.size
+            or not np.isin(y, (0, 1)).all() or not np.isfinite(p).all()
+            or np.any((p < 0) | (p > 1)) or type(bins) is not int or not 1 <= bins <= 1000):
+        raise ValueError("expected aligned binary outcomes, probabilities and 1..1000 bins")
+    frequency = float(y.mean())
+    uncertainty = frequency * (1 - frequency)
+    reliability = resolution = correction = coarsened = 0.0
+    buckets = np.minimum(bins - 1, (p * bins).astype(int))
+    for bucket in np.unique(buckets):
+        selected = buckets == bucket
+        observed, predicted = y[selected], p[selected]
+        weight = len(observed) / len(y)
+        mean_y, mean_p = float(observed.mean()), float(predicted.mean())
+        reliability += weight * (mean_p - mean_y) ** 2
+        resolution += weight * (mean_y - frequency) ** 2
+        coarsened += weight * float(np.mean((mean_p - observed) ** 2))
+        deviation = predicted - mean_p
+        correction += weight * float(np.mean(deviation ** 2 - 2 * deviation * (observed - mean_y)))
+    return dict(brier=brier_score(y, p), uncertainty=uncertainty, reliability=reliability,
+                resolution=resolution, coarsened_brier=coarsened, within_bin_correction=correction)
+
+
 @dataclass
 class PlattCalibrator:
     """One-dimensional logistic calibration of raw probabilities.

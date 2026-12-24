@@ -107,6 +107,7 @@ def _evaluate() -> int:
 
     from touchline.data.sample import generate_sample_shots
     from touchline.models.calibration import (
+        brier_decomposition,
         brier_score,
         expected_calibration_error,
         log_loss,
@@ -122,6 +123,9 @@ def _evaluate() -> int:
     print(f"  log loss {log_loss(yt, p):.4f}")
     print(f"  brier    {brier_score(yt, p):.4f}")
     print(f"  ECE      {expected_calibration_error(yt, p):.4f}")
+    decomposition = brier_decomposition(yt, p)
+    print(f"  binned Brier {decomposition['coarsened_brier']:.4f}; "
+          f"within-bin correction {decomposition['within_bin_correction']:+.4f}")
     _ = np
     return 0
 
