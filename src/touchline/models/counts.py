@@ -32,6 +32,9 @@ class NegativeBinomialCount:
 
     def fit(self, counts: np.ndarray) -> NegativeBinomialCount:
         c = np.asarray(counts, dtype=float)
+        if (c.ndim != 1 or c.size == 0 or not np.isfinite(c).all()
+                or (c < 0).any() or (c != np.floor(c)).any()):
+            raise ValueError("counts must be a nonempty vector of finite nonnegative integers")
         self.mu = float(c.mean())
         var = float(c.var(ddof=1)) if len(c) > 1 else self.mu
         if var > self.mu + 1e-9 and self.mu > 0:
@@ -47,9 +50,13 @@ class NegativeBinomialCount:
         """Probability of exactly k events."""
         from math import exp, lgamma, log
 
+        if not isinstance(k, (int, np.integer)) or k < 0:
+            return 0.0
+        if self.mu == 0:
+            return 1.0 if k == 0 else 0.0
         if not np.isfinite(self.r):
-            # Poisson limit
-            return float(exp(k * log(self.mu + 1e-12) - self.mu - lgamma(k + 1)))
+            # Exact Poisson limit for a positive mean.
+            return float(exp(k * log(self.mu) - self.mu - lgamma(k + 1)))
         r, mu = self.r, self.mu
         p = r / (r + mu)
         log_pmf = (

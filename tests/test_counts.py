@@ -37,3 +37,22 @@ def test_mean_matches_sample():
     c = np.array([0, 1, 2, 3, 4, 2, 1, 0, 3, 2], dtype=float)
     m = NegativeBinomialCount().fit(c)
     assert abs(m.mu - c.mean()) < 1e-9
+
+def test_zero_counts_are_exact_point_mass():
+    model = NegativeBinomialCount().fit(np.zeros(5))
+    assert model.pmf(0) == 1.0
+    assert model.pmf(1) == 0.0
+    assert model.pmf(-1) == 0.0
+
+def test_invalid_fit_leaves_previous_model_intact():
+    model = NegativeBinomialCount().fit(np.array([1, 2, 3]))
+    previous = model.mean_variance()
+    for counts in ([], [-1, 2], [1.5, 2], [float("nan"), 1],
+                   [float("inf"), 1], [[1, 2], [3, 4]]):
+        try:
+            model.fit(np.asarray(counts))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid counts accepted")
+        assert model.mean_variance() == previous
