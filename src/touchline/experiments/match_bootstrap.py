@@ -58,7 +58,26 @@ def loss_interval_audit(
     for _ in range(draws):
         sample = rng.integers(len(identities), size=len(identities))
         cluster.append(sums[sample].sum() / sizes[sample].sum())
-    return {"mean_log_loss": float(loss.mean()), "shots": len(y), "matches": len(identities),
+    # Prefix/suffix sums avoid subtracting a large removed group's loss
+    # from a nearly equal total. Keep the original per-shot estimand.
+    left = np.r_[0., np.cumsum(sums[:-1])]
+    right = np.r_[np.cumsum(sums[:0:-1])[::-1], 0.]
+    remaining = (left + right) / (len(loss) - sizes)
+    mean = float(loss.mean())
+    weights = sizes / len(loss)
+    influence = {
+        "effective_match_mass": float(1 / np.sum(weights**2)),
+        "without_match": [
+            {"match": ident.item(), "removed_shots": int(size),
+             "remaining_shots": int(len(loss)-size),
+             "mean_log_loss": float(value), "delta": float(value-mean)}
+            for ident, size, value in zip(identities, sizes, remaining, strict=True)
+        ],
+        "max_absolute_change": float(np.max(np.abs(remaining-mean))),
+        "scope": "fixed-prediction-deletion-sensitivity-not-confidence-interval",
+    }
+    return {"mean_log_loss": mean, "shots": len(y), "matches": len(identities),
             "draws": draws, "seed": seed, "sampling_unit": "whole-match-with-replacement",
             "iid_interval95": np.percentile(iid, [2.5, 97.5]).tolist(),
-            "match_interval95": np.percentile(cluster, [2.5, 97.5]).tolist()}
+            "match_interval95": np.percentile(cluster, [2.5, 97.5]).tolist(),
+            "match_influence": influence}
