@@ -226,3 +226,53 @@ class PlattCalibrator:
         p = np.clip(np.asarray(p_raw, dtype=float), 1e-6, 1 - 1e-6)
         z = np.log(p / (1 - p))
         return 1.0 / (1.0 + np.exp(-(self.a * z + self.b)))
+
+
+def compare_context_brier_mix(y_a, p_a, contexts_a, y_b, p_b, contexts_b) -> dict:
+    """Descriptive two-cohort Brier comparison under common equal-context weights.
+
+    Each context must be represented in both independent evaluation cohorts;
+    no missing losses are imputed. A strictly worse loss in every context
+    can appear better when each cohort has a different context mixture.
+    A reversal is descriptive, not a statistical significance or causal claim.
+    """
+    from math import fsum
+
+    def collect(y, p, labels):
+        y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
+        labels = list(labels)
+        if (y.ndim != 1 or p.shape != y.shape or len(y) != len(labels)
+                or not len(y) or not np.isfinite(y).all() or not np.isfinite(p).all()
+                or np.any(y < 0) or np.any(y > 1) or np.any(p < 0) or np.any(p > 1)
+                or any(not isinstance(label, str) or not label.strip() for label in labels)):
+            raise ValueError("expected finite matching probabilities, targets and nonblank contexts")
+        groups = {}
+        for label, loss in zip(labels, (y - p) ** 2):
+            groups.setdefault(label, []).append(float(loss))
+        return groups
+
+    a = collect(y_a, p_a, contexts_a)
+    b = collect(y_b, p_b, contexts_b)
+    if a.keys() != b.keys():
+        raise ValueError("both cohorts must have identical supported contexts")
+    rows = []
+    for label in sorted(a):
+        rows.append(dict(context=label, rows_a=len(a[label]), rows_b=len(b[label]),
+                         brier_a=fsum(a[label]) / len(a[label]),
+                         brier_b=fsum(b[label]) / len(b[label])))
+    pooled_a = fsum(fsum(values) for values in a.values()) / sum(map(len, a.values()))
+    pooled_b = fsum(fsum(values) for values in b.values()) / sum(map(len, b.values()))
+    equal_a = fsum(row["brier_a"] for row in rows) / len(rows)
+    equal_b = fsum(row["brier_b"] for row in rows) / len(rows)
+    # A tolerance avoids declaring a strict ordering from numerical noise.
+    tolerance = 1e-12
+    def sign(delta):
+        return 1 if delta > tolerance else -1 if delta < -tolerance else 0
+    signs = {sign(row["brier_a"] - row["brier_b"]) for row in rows}
+    strict = next(iter(signs)) if len(signs) == 1 and 0 not in signs else None
+    pooled = sign(pooled_a - pooled_b)
+    return dict(contexts=rows, pooled_a=pooled_a, pooled_b=pooled_b,
+                equal_context_a=equal_a, equal_context_b=equal_b,
+                unanimous_strict_direction=strict, pooled_direction=pooled,
+                composition_reversal=strict is not None and pooled == -strict,
+                strict_tolerance=tolerance)
