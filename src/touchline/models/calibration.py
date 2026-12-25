@@ -143,6 +143,54 @@ def prior_shift_scores(y: np.ndarray, p: np.ndarray, prevalences: np.ndarray) ->
                 negative_count=int(negative.sum()), scenarios=scenarios)
 
 
+def rank_offset_sensitivity(y, p, context, offsets) -> dict:
+    """Stress pooled rank comparisons under a fixed binary context offset.
+
+    Offsets are applied to ranking scores only, not probability forecasts.
+    Within-context ordering is unchanged; unsupported pairs remain null.
+    A context must be fixed independently of outcomes and test performance.
+    """
+    y, p, context, offsets = (np.asarray(v, dtype=float)
+                               for v in (y, p, context, offsets))
+    if (y.ndim != 1 or p.shape != y.shape or context.shape != y.shape
+            or not y.size or not np.isin(y, (0, 1)).all()
+            or not np.isin(context, (0, 1)).all() or not np.isfinite(p).all()
+            or ((p < 0) | (p > 1)).any() or offsets.ndim != 1
+            or not offsets.size or not np.isfinite(offsets).all()
+            or (np.abs(offsets) > 1).any()):
+        raise ValueError("expected binary outcomes/context, probabilities and offsets in [-1,1]")
+
+    positive = [p[(y == 1) & (context == group)] for group in (0, 1)]
+    negative = [np.sort(p[(y == 0) & (context == group)]) for group in (0, 1)]
+
+    def doubled_wins(pos, neg, shift):
+        shifted = pos + shift
+        return int(np.searchsorted(neg, shifted, side="left").sum()
+                   + np.searchsorted(neg, shifted, side="right").sum())
+
+    groups = []
+    within_wins = within_pairs = 0
+    for group in (0, 1):
+        pairs = len(positive[group]) * len(negative[group])
+        wins = doubled_wins(positive[group], negative[group], 0)
+        groups.append(dict(context=group, pairs=pairs,
+                           auc=wins / (2 * pairs) if pairs else None))
+        within_wins += wins
+        within_pairs += pairs
+    total = int(np.sum(y == 1)) * int(np.sum(y == 0))
+    cross_pairs = total - within_pairs
+    scenarios = []
+    for offset in offsets:
+        cross = (doubled_wins(positive[0], negative[1], -offset)
+                 + doubled_wins(positive[1], negative[0], offset))
+        scenarios.append(dict(offset=float(offset),
+                              pooled_auc=(within_wins + cross)/(2*total) if total else None,
+                              cross_group_auc=cross/(2*cross_pairs) if cross_pairs else None))
+    return dict(groups=groups, within_pairs=within_pairs, cross_pairs=cross_pairs,
+                within_group_auc=within_wins/(2*within_pairs) if within_pairs else None,
+                scenarios=scenarios)
+
+
 @dataclass
 class PlattCalibrator:
     """One-dimensional logistic calibration of raw probabilities.

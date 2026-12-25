@@ -112,6 +112,7 @@ def _evaluate() -> int:
         expected_calibration_error,
         log_loss,
         prior_shift_scores,
+        rank_offset_sensitivity,
     )
     from touchline.models.xg_logistic import LogisticXG
 
@@ -133,6 +134,12 @@ def _evaluate() -> int:
         for row in sensitivity["scenarios"]:
             print(f"    rate={row['prevalence']:.2f}: Brier={row['brier']:.4f} "
                   f"constant={row['constant_brier']:.4f}")
+    # Predeclared 18m shot-distance context; offsets are ranking-only diagnostics.
+    offsets = rank_offset_sensitivity(yt, p, x[split:, 0] <= 18, [-.5, 0, .5])
+    print(f"  within-distance rank AUC {offsets['within_group_auc']}; "
+          f"cross pairs {offsets['cross_pairs']}")
+    for row in offsets["scenarios"]:
+        print(f"    near-shot rank offset={row['offset']:+.2f}: pooled AUC={row['pooled_auc']}")
     return 0
 
 
