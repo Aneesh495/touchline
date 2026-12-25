@@ -81,3 +81,34 @@ def loss_interval_audit(
             "iid_interval95": np.percentile(iid, [2.5, 97.5]).tolist(),
             "match_interval95": np.percentile(cluster, [2.5, 97.5]).tolist(),
             "match_influence": influence}
+
+
+def paired_match_decision_audit(y: np.ndarray, first: np.ndarray, second: np.ndarray,
+                                groups: np.ndarray) -> dict:
+    """Exact paired decision-accuracy swap tail with whole matches as units.
+
+    Requires independent matches and exchangeable paired systems under the
+    null. Conditional on these frozen decisions, not probability calibration,
+    out-of-sample performance, or a prediction of future results.
+    """
+    y, first, second = map(np.asarray, (y, first, second))
+    groups = _match_ids(groups)
+    if (y.ndim != 1 or y.shape != first.shape or y.shape != second.shape
+            or y.shape != groups.shape or any(a.dtype.kind not in "biu" or not np.isin(a, [0, 1]).all()
+                                             for a in (y, first, second))):
+        raise ValueError("Expected aligned binary labels and paired decisions")
+    ids, inverse = np.unique(groups, return_inverse=True)
+    if len(ids) > 16:
+        raise ValueError("Exact audit supports at most 16 matches")
+    differences = (first == y).astype(int) - (second == y).astype(int)
+    weights = [int(differences[inverse == i].sum()) for i in range(len(ids))]
+    observed = abs(sum(weights))
+    sums = [0]
+    for weight in weights:
+        sums = [value + sign * weight for value in sums for sign in (-1, 1)]
+    extreme = sum(abs(value) >= observed for value in sums)
+    return {"shots": len(y), "matches": len(ids), "net_correct": sum(weights),
+            "match_differences": [{"match": ident.item(), "net_correct": value}
+                                  for ident, value in zip(ids, weights, strict=True)],
+            "extreme": extreme, "assignments": len(sums), "tail_fraction": extreme / len(sums),
+            "scope": "conditional paired match swaps; exchangeability required"}
