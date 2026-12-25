@@ -106,6 +106,43 @@ def brier_decomposition(y: np.ndarray, p: np.ndarray, bins: int = 10) -> dict[st
                 resolution=resolution, coarsened_brier=coarsened, within_bin_correction=correction)
 
 
+def prior_shift_scores(y: np.ndarray, p: np.ndarray, prevalences: np.ndarray) -> dict:
+    """Score fixed forecasts at hypothetical goal rates.
+
+    Assume empirical score distributions conditional on goal/no goal remain
+    unchanged. This is a sensitivity diagnostic, not a new calibration,
+    a forecast of prevalence, or evidence that label shift actually holds.
+    Compare with the constant forecast equal to each hypothetical rate.
+    """
+    y = np.asarray(y, dtype=float)
+    p = np.asarray(p, dtype=float)
+    rates = np.asarray(prevalences, dtype=float)
+    if (y.ndim != 1 or p.shape != y.shape or not y.size
+            or not np.isin(y, (0, 1)).all() or not np.isfinite(p).all()
+            or np.any((p < 0) | (p > 1))
+            or rates.ndim != 1 or not rates.size or not np.isfinite(rates).all()
+            or np.any((rates < 0) | (rates > 1))):
+        raise ValueError("expected aligned binary observations and finite probabilities/rates")
+    positive = y == 1
+    negative = y == 0
+    if not positive.any() or not negative.any():
+        raise ValueError("both goal and no-goal support required")
+    pb, nb = float(np.mean((1-p[positive])**2)), float(np.mean(p[negative]**2))
+    pl = log_loss(y[positive], p[positive])
+    nl = log_loss(y[negative], p[negative])
+    scenarios = []
+    for prior in rates:
+        rate = float(prior)
+        brier = rate*pb+(1-rate)*nb
+        baseline = rate*(1-rate)
+        entropy = -sum(x*np.log(x) for x in (rate, 1-rate) if x > 0)
+        scenarios.append(dict(prevalence=rate, brier=brier, log_loss=rate*pl+(1-rate)*nl,
+                              constant_brier=baseline, constant_log_loss=float(entropy),
+                              brier_skill=1-brier/baseline if baseline > 0 else None))
+    return dict(observed_prevalence=float(y.mean()), positive_count=int(positive.sum()),
+                negative_count=int(negative.sum()), scenarios=scenarios)
+
+
 @dataclass
 class PlattCalibrator:
     """One-dimensional logistic calibration of raw probabilities.

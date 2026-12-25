@@ -111,6 +111,7 @@ def _evaluate() -> int:
         brier_score,
         expected_calibration_error,
         log_loss,
+        prior_shift_scores,
     )
     from touchline.models.xg_logistic import LogisticXG
 
@@ -126,7 +127,12 @@ def _evaluate() -> int:
     decomposition = brier_decomposition(yt, p)
     print(f"  binned Brier {decomposition['coarsened_brier']:.4f}; "
           f"within-bin correction {decomposition['within_bin_correction']:+.4f}")
-    _ = np
+    if np.unique(yt).size == 2:
+        sensitivity = prior_shift_scores(yt, p, [.05, .1, .2, .5])
+        print("  hypothetical goal rates (fixed conditional score distributions):")
+        for row in sensitivity["scenarios"]:
+            print(f"    rate={row['prevalence']:.2f}: Brier={row['brier']:.4f} "
+                  f"constant={row['constant_brier']:.4f}")
     return 0
 
 
