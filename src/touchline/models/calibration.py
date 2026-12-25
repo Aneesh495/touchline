@@ -247,7 +247,7 @@ def compare_context_brier_mix(y_a, p_a, contexts_a, y_b, p_b, contexts_b) -> dic
                 or any(not isinstance(label, str) or not label.strip() for label in labels)):
             raise ValueError("expected finite matching probabilities, targets and nonblank contexts")
         groups = {}
-        for label, loss in zip(labels, (y - p) ** 2):
+        for label, loss in zip(labels, (y - p) ** 2, strict=True):
             groups.setdefault(label, []).append(float(loss))
         return groups
 

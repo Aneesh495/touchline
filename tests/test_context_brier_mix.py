@@ -1,5 +1,5 @@
-from fractions import Fraction
 import random
+from fractions import Fraction
 
 import pytest
 
