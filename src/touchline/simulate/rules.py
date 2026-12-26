@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Integral
 
 
 class TieBreak(str, Enum):
@@ -86,8 +87,17 @@ def compute_table(
     teams: list[str], fixtures: list[Fixture], rules: LeagueRules
 ) -> list[TableRow]:
     """Build the ordered league table from fixtures under the given rules."""
+    if len(teams) != len(set(teams)):
+        raise ValueError("League teams must be unique")
     rows = {t: TableRow(t) for t in teams}
     for f in fixtures:
+        if f.home == f.away or f.home not in rows or f.away not in rows:
+            raise ValueError("Fixture must have two distinct known teams")
+        if any(
+            isinstance(g, bool) or not isinstance(g, Integral) or g < 0
+            for g in (f.home_goals, f.away_goals)
+        ):
+            raise ValueError("Fixture goals must be nonnegative integers")
         h, a = rows[f.home], rows[f.away]
         h.played += 1
         a.played += 1
