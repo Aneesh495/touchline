@@ -106,6 +106,40 @@ def brier_decomposition(y: np.ndarray, p: np.ndarray, bins: int = 10) -> dict[st
                 resolution=resolution, coarsened_brier=coarsened, within_bin_correction=correction)
 
 
+def paired_rank_probability_audit(y, original, revised) -> dict:
+    """Compare frozen probability vectors, separating rank from proper scores.
+
+    No mapping is fitted or recommended. Exact score ties count as half a win;
+    clipping is applied only inside log_loss. Rank preservation does not imply
+    probability calibration. Empty or single-class support is explicit.
+    """
+    y, a, b = (np.asarray(v, dtype=float) for v in (y, original, revised))
+    if (y.ndim != 1 or not y.size or a.shape != y.shape or b.shape != y.shape
+            or not np.isin(y, (0, 1)).all() or any(
+                not np.isfinite(v).all() or ((v < 0) | (v > 1)).any() for v in (a, b))):
+        raise ValueError("expected aligned nonempty binary outcomes and finite probabilities")
+
+    def rank(scores):
+        positives = scores[y == 1]
+        negatives = np.sort(scores[y == 0])
+        lower = np.searchsorted(negatives, positives, side="left")
+        upper = np.searchsorted(negatives, positives, side="right")
+        pairs = len(positives) * len(negatives)
+        ties = int((upper - lower).sum())
+        wins = int(lower.sum())
+        return dict(pairs=pairs, wins=wins, ties=ties,
+                    auc=(2 * wins + ties) / (2 * pairs) if pairs else None)
+
+    order_a = np.argsort(a, kind="stable")
+    order_b = np.argsort(b, kind="stable")
+    preserved = bool(np.array_equal(order_a, order_b) and np.array_equal(
+        a[order_a][:-1] == a[order_a][1:], b[order_b][:-1] == b[order_b][1:]))
+    return dict(rank_and_ties_preserved=preserved,
+                original=dict(rank=rank(a), brier=brier_score(y, a), log_loss=log_loss(y, a)),
+                revised=dict(rank=rank(b), brier=brier_score(y, b), log_loss=log_loss(y, b)),
+                scope="fixed paired probabilities; no fitted transformation or generalization claim")
+
+
 def prior_shift_scores(y: np.ndarray, p: np.ndarray, prevalences: np.ndarray) -> dict:
     """Score fixed forecasts at hypothetical goal rates.
 
