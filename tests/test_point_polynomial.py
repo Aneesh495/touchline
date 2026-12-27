@@ -10,21 +10,21 @@ from touchline.analysis.point_polynomial import Factor, point_polynomial
 
 def literal(labels, factors, points=(3, 1, 0)):
     result = Counter()
-    w, d, l = points
+    win, draw, loss = points
     for choices in product(range(3), repeat=len(factors)):
         vector = [0] * labels
         count = 1
         for factor, choice in zip(factors, choices, strict=True):
             count *= factor.weights[choice]
             if choice == 0:
-                vector[factor.left] += w
-                vector[factor.right] += l
+                vector[factor.left] += win
+                vector[factor.right] += loss
             elif choice == 1:
-                vector[factor.left] += d
-                vector[factor.right] += d
+                vector[factor.left] += draw
+                vector[factor.right] += draw
             else:
-                vector[factor.left] += l
-                vector[factor.right] += w
+                vector[factor.left] += loss
+                vector[factor.right] += win
         if count:
             result[tuple(vector)] += count
     return tuple(sorted(result.items()))
@@ -53,6 +53,8 @@ class PointPolynomialTests(unittest.TestCase):
         got = point_polynomial(5, factors)
         self.assertEqual(got.coefficients, literal(5, factors))
         self.assertEqual(sum(c for _, c in got.coefficients), 3 ** 10)
+        self.assertEqual(len(got.coefficients), 21978)
+        self.assertEqual(got.transitions, 52557)
         self.assertEqual(point_polynomial(5, factors, budget=got.transitions), got)
         short = point_polynomial(5, factors, budget=got.transitions - 1)
         self.assertEqual(short.status, "unknown")
