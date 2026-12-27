@@ -58,3 +58,17 @@ class PointCertificateTests(unittest.TestCase):
         for item in bad:
             with self.subTest(item=item), self.assertRaises(ValueError):
                 verify_points(item)
+
+    def test_producer_snapshots_mutable_parameter_sequences(self):
+        weights = [1, 2, 3]
+        points = [5, 2, 1]
+        factors = [Factor(0, 1, weights)]
+        cert = certify_points(2, factors, points)
+        expected = point_polynomial(2, (Factor(0, 1, (1, 2, 3)),), (5, 2, 1))
+        self.assertEqual(verify_points(cert), expected)
+        weights[0] = 8
+        points[0] = 7
+        factors.clear()
+        self.assertEqual(verify_points(cert), expected)
+        self.assertEqual(cert.points, (5, 2, 1))
+        self.assertEqual(cert.factors, (Factor(0, 1, (1, 2, 3)),))

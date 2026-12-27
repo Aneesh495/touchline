@@ -32,6 +32,10 @@ def certify_points(
 ) -> PointCertificate | None:
     """Return a complete chain or no certificate if the work bound is exhausted."""
     ordered = validate_factors(labels, factors, points, budget)
+    # Snapshot the validated values into the canonical immutable representation
+    # accepted by independent replay, even when callers supply mutable sequences.
+    points = tuple(points)
+    ordered = tuple(Factor(f.left, f.right, tuple(f.weights)) for f in ordered)
     stages: list[CoefficientRows] = []
     result = _multiply(labels, ordered, points, budget, stages)
     if result.status != "exact":
