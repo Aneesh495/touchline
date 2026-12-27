@@ -19,9 +19,8 @@ graph of 59,049 labelled terms. Work means previous states times enabled
 terms. An exhausted bound yields explicit unknown with no partial
 coefficients. The empty product is the unique zero vector with coefficient 1.
 
-Remaining scope: exact tied-rank intervals and pair-order marginals,
-independent detached transition verification, and an isolated reproducible
-offline package. This first milestone is not a claim those are complete.
+The remaining sections describe the order spectrum, detached verification,
+and isolated offline interface.
 
 ## Exact order and tied-rank intervals
 
@@ -50,3 +49,32 @@ mass as exact. On the full five-label graph the verifier checks 52,557
 transitions and 21,978 terminal coefficients with total formal mass 59,049.
 The certificate is a mathematical witness for its declared synthetic
 instance, not an empirical outcome or a claim about real events.
+
+## Offline source archive and CLI
+
+The isolated source archive includes only this mathematical study, its
+tests and licensing information. No full project dependencies or external
+data are needed. From the repository root:
+
+    python scripts/package_point_study.py point-study.zip
+
+Extract the archive in a separate directory. The same package script and
+source files reproduce identical archive bytes. Write this canonical
+one-line instance to `instance.json` with a trailing newline:
+
+    {"factors":[{"left":0,"right":1,"weights":[1,1,1]}],"labels":2,"points":[3,1,0]}
+
+Run from the extracted directory:
+
+    PYTHONPATH=src python -m touchline.analysis.point_cli proof instance.json > proof.json
+    PYTHONPATH=src python -m touchline.analysis.point_cli verify proof.json
+    PYTHONPATH=src python -m unittest discover -s tests -p 'test_point_*.py'
+
+The verifier prints the coefficient count, exact mass, tied-rank intervals,
+pair-order marginals and transition count. An optional `--total` conditions
+only the rank summary. Canonical JSON is sorted, compact UTF-8 with a
+trailing newline; malformed or noncanonical documents, mismatched chain
+steps, and exhausted bounds yield explicit nonzero status without partial
+standard output. The input/output document cap is 32 MiB. This is an
+offline integer-label finite polynomial study, not software for real-world
+event prediction, data ingestion or wagering.
