@@ -22,3 +22,18 @@ coefficients. The empty product is the unique zero vector with coefficient 1.
 Remaining scope: exact tied-rank intervals and pair-order marginals,
 independent detached transition verification, and an isolated reproducible
 offline package. This first milestone is not a claim those are complete.
+
+## Exact order and tied-rank intervals
+
+The rank spectrum assigns each formal label a one-based interval from one
+plus the number of strictly larger coordinates to the number of greater-or-
+equal coordinates. It does not fabricate an ordering among tied labels.
+For each pair it separately counts less, equal and greater mass. An optional
+condition restricts the exact total point sum; an unattainable condition
+has zero mass, whereas an incomplete polynomial is rejected.
+
+The independent literal-vector oracle sorts each small point vector and
+obtains tie endpoints by first and last index, rather than the producer's
+comparisons. Five-label full-graph symmetry preserves every label's
+rank-interval spectrum and pair-order reversal. No predicted future
+outcomes or probabilities are implied.
