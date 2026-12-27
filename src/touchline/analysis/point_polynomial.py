@@ -115,3 +115,61 @@ def point_polynomial(
         transitions += needed
         current = dict(following)
     return PointPolynomial("exact", tuple(sorted(current.items())), transitions, len(ordered))
+
+
+@dataclass(frozen=True)
+class RankSpectrum:
+    """Exact formal mass by tied-rank intervals and pair-order relations."""
+
+    mass: int
+    rank_intervals: tuple[tuple[int, int, int, int], ...]
+    pair_order: tuple[tuple[int, int, int, int, int], ...]
+
+
+def rank_spectrum(
+    labels: int,
+    polynomial: PointPolynomial,
+    total_points: int | None = None,
+) -> RankSpectrum:
+    """Summarize point order without inventing a tie-break.
+
+    Rank interval [lo, hi] is one-based: all equal coordinates share the
+    entire interval. Pair-order rows are (i, j, less, equal, greater).
+    Conditioning on an unattainable total returns zero formal mass.
+    Incomplete polynomials are never treated as exact empty results.
+    """
+    if not _bounded_int(labels, 2, MAX_LABELS):
+        raise ValueError("invalid formal label count")
+    if polynomial.status != "exact" or not polynomial.coefficients:
+        raise ValueError("rank spectrum requires exact coefficients")
+    if total_points is not None and not _bounded_int(total_points, 0, 240):
+        raise ValueError("invalid total point condition")
+    prior = None
+    ranks: Counter[tuple[int, int, int]] = Counter()
+    pairs = {(i, j): [0, 0, 0] for i in range(labels) for j in range(i + 1, labels)}
+    mass = 0
+    for vector, count in polynomial.coefficients:
+        if (
+            len(vector) != labels
+            or any(not _bounded_int(p, 0, 8 * (labels - 1)) for p in vector)
+            or type(count) is not int
+            or count <= 0
+            or (prior is not None and vector <= prior)
+        ):
+            raise ValueError("invalid canonical coefficient vector")
+        prior = vector
+        if total_points is not None and sum(vector) != total_points:
+            continue
+        mass += count
+        for i, points in enumerate(vector):
+            lo = 1 + sum(other > points for other in vector)
+            hi = sum(other >= points for other in vector)
+            ranks[i, lo, hi] += count
+        for (i, j), bins in pairs.items():
+            relation = 0 if vector[i] < vector[j] else 2 if vector[i] > vector[j] else 1
+            bins[relation] += count
+    return RankSpectrum(
+        mass,
+        tuple((i, lo, hi, count) for (i, lo, hi), count in sorted(ranks.items())),
+        tuple((i, j, *bins) for (i, j), bins in sorted(pairs.items())),
+    )
