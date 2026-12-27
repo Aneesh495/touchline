@@ -91,11 +91,23 @@ def point_polynomial(
     returns no coefficient vector, so incomplete mass cannot be mistaken for
     an exact result. Fixture order is canonically normalized.
     """
+    return _multiply(labels, factors, points, budget)
+
+
+def _multiply(
+    labels: int,
+    factors: tuple[Factor, ...],
+    points: tuple[int, int, int],
+    budget: int,
+    stages: list[tuple[tuple[tuple[int, ...], int], ...]] | None = None,
+) -> PointPolynomial:
     ordered = validate_factors(labels, factors, points, budget)
     win, draw, loss = points
     increments = ((win, loss), (draw, draw), (loss, win))
     current = {(0,) * labels: 1}
     transitions = 0
+    if stages is not None:
+        stages.append(tuple(current.items()))
     for index, factor in enumerate(ordered):
         enabled = tuple(
             (delta, weight)
@@ -114,6 +126,8 @@ def point_polynomial(
                 following[tuple(new)] += count * weight
         transitions += needed
         current = dict(following)
+        if stages is not None:
+            stages.append(tuple(sorted(current.items())))
     return PointPolynomial("exact", tuple(sorted(current.items())), transitions, len(ordered))
 
 

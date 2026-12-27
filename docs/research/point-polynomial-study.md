@@ -37,3 +37,16 @@ obtains tie endpoints by first and last index, rather than the producer's
 comparisons. Five-label full-graph symmetry preserves every label's
 rank-interval spectrum and pair-order reversal. No predicted future
 outcomes or probabilities are implied.
+
+## Detached coefficient-chain certificates
+
+The certificate records the canonical initial monomial and all coefficient
+rows after each factor, including the transition count. A separate verifier
+reconstructs each next stage from explicit translated terms, checks all
+rows for strict order and positive integral mass, and rejects missing,
+duplicate, spurious or altered coefficients. Its result is the verified
+terminal polynomial; exhaustion of a work limit never exposes partial
+mass as exact. On the full five-label graph the verifier checks 52,557
+transitions and 21,978 terminal coefficients with total formal mass 59,049.
+The certificate is a mathematical witness for its declared synthetic
+instance, not an empirical outcome or a claim about real events.
