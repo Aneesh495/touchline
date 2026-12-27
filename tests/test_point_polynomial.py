@@ -5,7 +5,12 @@ from collections import Counter
 from itertools import combinations, product
 from math import comb, prod
 
-from touchline.analysis.point_polynomial import Factor, PointPolynomial, point_polynomial, rank_spectrum
+from touchline.analysis.point_polynomial import (
+    Factor,
+    PointPolynomial,
+    point_polynomial,
+    rank_spectrum,
+)
 
 
 def literal(labels, factors, points=(3, 1, 0)):
